@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Annexer des pièces</title>
+<style>
+ body{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#222}
+ #drop{border:2px dashed #888;border-radius:10px;padding:2rem;text-align:center;cursor:pointer}
+ #drop.over{background:#eef6ff;border-color:#2a7ae2}
+ .item{display:flex;gap:.8rem;align-items:flex-start;border:1px solid #ddd;border-radius:8px;padding:.6rem;margin:.6rem 0}
+ .item img,.item .pdfico{width:80px;height:80px;object-fit:cover;border-radius:4px;background:#eee;
+   display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+ .item .body{flex:1}.item textarea{width:100%;min-height:48px;box-sizing:border-box}
+ .item .ctrl{display:flex;flex-direction:column;gap:.2rem}
+ button,.btn{padding:.5rem 1rem;border-radius:6px;border:1px solid #2a7ae2;background:#2a7ae2;color:#fff;cursor:pointer}
+ button.sec{background:#fff;color:#2a7ae2}
+ input[type=text]{padding:.5rem;width:60%}
+ #status{margin-top:.5rem;color:#555}
+</style>
+</head>
+<body>
+<p><a href="index.html">← Retour</a></p>
+<h1>Annexer des pièces à une procédure</h1>
+
+<section id="step1">
+ <label>Dossier / procédure (obligatoire) :<br>
+ <input type="text" id="dossier" placeholder="ex : PV 2026/001234"></label>
+ <button id="start">Créer</button>
+</section>
+
+<section id="step2" hidden>
+ <p><strong>Dossier : <span id="dossierLabel"></span></strong>
+ <button class="sec" id="rename">Modifier</button></p>
+ <div id="drop">Glissez ici images et PDF, ou cliquez pour choisir<br>
+  <small>JPEG, PNG, WebP, GIF, BMP, AVIF, SVG, PDF… Traitement 100 % local.</small>
+  <input type="file" id="file" multiple hidden accept="image/*,application/pdf">
+ </div>
+ <div id="list"></div>
+ <button id="gen" disabled>Générer le PDF</button>
+ <div id="status"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+const { PDFDocument, StandardFonts, rgb } = PDFLib;
+const $ = id => document.getElementById(id);
+let dossier = "", items = [], uid = 0;
+
+function startDossier(){
+  const v = $("dossier").value.trim();
+  if(!v){ alert("Le nom du dossier est obligatoire."); return; }
+  dossier = v; $("dossierLabel").textContent = v;
+  $("step1").hidden = true; $("step2").hidden = false;
+}
+$("start").onclick = startDossier;
+$("dossier").onkeydown = e => { if(e.key==="Enter") startDossier(); };
+$("rename").onclick = () => {
+  const v = prompt("Dossier / procédure :", dossier);
+  if(v && v.trim()){ dossier = v.trim(); $("dossierLabel").textContent = dossier; }
+};
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+
+function isPdf(f){ return f.type === "application/pdf" || /\.pdf$/i.test(f.name); }
+function addFiles(fl){
+  for(const f of fl){
+    if(!isPdf(f) && !f.type.startsWith("image/") && !/\.(jpe?g|png|webp|gif|bmp|avif|svg|tiff?)$/i.test(f.name)){
+      alert("Type non pris en charge : " + f.name); continue;
+    }
+    items.push({ id: ++uid, file: f, pdf: isPdf(f), comment: "", url: isPdf(f) ? null : URL.createObjectURL(f) });
+  }
+  render();
+}
+
+function render(){
+  const list = $("list"); list.innerHTML = "";
+  items.forEach((it, i) => {
+    const d = document.createElement("div"); d.className = "item";
+    const thumb = it.pdf ? '<div class="pdfico">PDF</div>' : `<img src="${it.url}" alt="">`;
+    d.innerHTML = `${thumb}
+      <div class="body"><strong>${i+1}. ${esc(it.file.name)}</strong>
+       <textarea placeholder="Commentaire (facultatif)">${esc(it.comment)}</textarea></div>
+      <div class="ctrl"><button class="sec" data-a="up">↑</button>
+       <button class="sec" data-a="down">↓</button>
+       <button class="sec" data-a="del">✕</button></div>`;
+    d.querySelector("textarea").oninput = e => it.comment = e.target.value;
+    d.querySelectorAll("button").forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if(a==="del") items.splice(i,1);
+      if(a==="up" && i>0) [items[i-1],items[i]] = [items[i],items[i-1]];
+      if(a==="down" && i<items.length-1) [items[i+1],items[i]] = [items[i],items[i+1]];
+      render();
+    });
+    list.appendChild(d);
+  });
+  $("gen").disabled = !items.length;
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function imageToJpegBytes(file){
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch { // SVG et formats non gérés par createImageBitmap
+    const url = URL.createObjectURL(file);
+    bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+  }
+  const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0,0,w,h); ctx.drawImage(bmp,0,0);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+const A4 = [595.28, 841.89], M = 40, HEADER = 40, FOOTER_MIN = 30;
+const clean = s => s.replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF€œŒ’‘“”–—…]/g, "?").replace(/\r/g,"");
+
+function wrap(text, font, size, maxW){
+  const lines = [];
+  for(const para of clean(text).split("\n")){
+    let line = "";
+    for(const w of para.split(" ")){
+      const t = line ? line + " " + w : w;
+      if(font.widthOfTextAtSize(t, size) <= maxW) line = t;
+      else { if(line) lines.push(line); line = w; }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+async function generate(){
+  $("gen").disabled = true;
+  try {
+    const out = await PDFDocument.create();
+    const font = await out.embedFont(StandardFonts.Helvetica);
+    const pieces = []; // {page, comment}
+
+    for(let n = 0; n < items.length; n++){
+      const it = items[n];
+      $("status").textContent = `Traitement ${n+1}/${items.length} : ${it.file.name}`;
+      const buf = new Uint8Array(await it.file.arrayBuffer());
+      if(it.pdf){
+        const src = await PDFDocument.load(buf, { ignoreEncryption: true });
+        const embedded = await out.embedPdf(src, src.getPageIndices());
+        embedded.forEach((ep, k) => pieces.push({ ep, comment: k===0 ? it.comment : "" }));
+      } else {
+        const img = await out.embedJpg(await imageToJpegBytes(it.file));
+        pieces.push({ img, comment: it.comment });
+      }
+      await new Promise(r => setTimeout(r));
+    }
+
+    const total = pieces.length;
+    pieces.forEach((p, i) => {
+      const page = out.addPage(A4);
+      let lines = [];
+      const size = 10, lh = 12.5;
+      if(p.comment.trim()) lines = wrap(p.comment.trim(), font, size, A4[0] - 2*M);
+      const maxLines = 12; if(lines.length > maxLines){ lines = lines.slice(0,maxLines); lines[maxLines-1] += "…"; }
+      const footer = lines.length ? lines.length*lh + 20 : FOOTER_MIN;
+
+      const areaW = A4[0] - 2*M, areaH = A4[1] - M - HEADER - footer - 10;
+      const top = A4[1] - HEADER - 10;
+      const srcW = p.img ? p.img.width : p.ep.width, srcH = p.img ? p.img.height : p.ep.height;
+      const s = Math.min(areaW/srcW, areaH/srcH);
+      const w = srcW*s, h = srcH*s, x = (A4[0]-w)/2, y = top - h;
+      if(p.img) page.drawImage(p.img, { x, y, width: w, height: h });
+      else page.drawPage(p.ep, { x, y, width: w, height: h });
+
+      // En-tête : dossier + pagination, rien d'autre
+      page.drawText(clean(dossier), { x: M, y: A4[1]-M+8, size: 11, font, color: rgb(0,0,0), maxWidth: A4[0]-2*M-80 });
+      const pg = `${i+1} / ${total}`;
+      page.drawText(pg, { x: A4[0]-M-font.widthOfTextAtSize(pg, 11), y: A4[1]-M+8, size: 11, font });
+
+      // Commentaire éventuel en bas de page
+      lines.forEach((l, k) => page.drawText(l, { x: M, y: M + (lines.length-1-k)*lh, size, font, color: rgb(.1,.1,.1) }));
+    });
+
+    const bytes = await out.save();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    a.download = "annexes_" + dossier.replace(/[^\w\-]+/g, "_") + ".pdf";
+    a.click();
+    $("status").textContent = `PDF généré : ${total} page(s).`;
+  } catch(e){
+    console.error(e); $("status").textContent = "Erreur : " + e.message;
+  } finally { $("gen").disabled = !items.length; }
+}
+$("gen").onclick = generate;
+</script>
+</body>
+</html>
