@@ -174,12 +174,12 @@ async function generate(){
       else page.drawPage(p.ep, { x, y, width: w, height: h });
 
       // En-tête : dossier + pagination, rien d'autre
-      page.drawText(clean(dossier), { x: M, y: A4[1]-M+8, size: 11, font, color: rgb(0,0,0), maxWidth: A4[0]-2*M-80 });
-      const pg = `${i+1} / ${total}`;
+      page.drawText("Dossier n° : "+clean(dossier), { x: M, y: A4[1]-M+8, size: 11, font, color: rgb(0,0,0), maxWidth: A4[0]-2*M-80 });
+      const pg = `page ${i+1} / ${total}`;
       page.drawText(pg, { x: A4[0]-M-font.widthOfTextAtSize(pg, 11), y: A4[1]-M+8, size: 11, font });
 
       // Commentaire éventuel en bas de page
-      lines.forEach((l, k) => page.drawText(l, { x: M, y: M + (lines.length-1-k)*lh, size, font, color: rgb(.1,.1,.1) }));
+      lines.forEach((l, k) => page.drawText("Commentaire : "l, { x: M, y: M + (lines.length-1-k)*lh, size, font, color: rgb(.1,.1,.1) }));
     });
 
     const bytes = await out.save();
