@@ -5,26 +5,53 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Annexer des pièces</title>
 <style>
- body{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#222}
- #drop{border:2px dashed #888;border-radius:10px;padding:2rem;text-align:center;cursor:pointer}
- #drop.over{background:#eef6ff;border-color:#2a7ae2}
- .item{display:flex;gap:.8rem;align-items:flex-start;border:1px solid #ddd;border-radius:8px;padding:.6rem;margin:.6rem 0}
- .item img,.item .pdfico{width:80px;height:80px;object-fit:cover;border-radius:4px;background:#eee;
-   display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
- .item .body{flex:1}.item textarea{width:100%;min-height:48px;box-sizing:border-box}
- .item .ctrl{display:flex;flex-direction:column;gap:.2rem}
- button,.btn{padding:.5rem 1rem;border-radius:6px;border:1px solid #2a7ae2;background:#2a7ae2;color:#fff;cursor:pointer}
- button.sec{background:#fff;color:#2a7ae2}
- input[type=text]{padding:.5rem;width:60%}
- #status{margin-top:.5rem;color:#555}
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; align-content: start;
+    font-family: system-ui, sans-serif; background: #111827; color: #e5e7eb;
+  }
+  main { width: min(860px, 92vw); padding: 24px; }
+  h1 { font-size: 1.4rem; margin: 0 0 16px; }
+  a { color: #22d3ee; }
+  #drop {
+    border: 2px dashed #4b5563; border-radius: 16px; padding: 40px 20px;
+    text-align: center; cursor: pointer; transition: .2s;
+  }
+  #drop.over { border-color: #22d3ee; background: #0e749022; }
+  #list { margin: 18px 0; display: grid; gap: 14px; }
+  .item { display: flex; gap: .8rem; align-items: flex-start; background: #1f2937; border-radius: 14px; padding: 14px; }
+  .item img, .item .pdfico {
+    width: 80px; height: 80px; object-fit: cover; border-radius: 10px; background: #374151;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none;
+  }
+  .item .body { flex: 1; min-width: 0; }
+  .item textarea {
+    width: 100%; min-height: 48px; box-sizing: border-box; margin-top: 6px; padding: 8px;
+    background: #111827; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 8px; font: inherit;
+  }
+  .item .ctrl { display: flex; flex-direction: column; gap: .3rem; }
+  button {
+    padding: .5rem 1rem; border-radius: 10px; border: 1px solid #22d3ee;
+    background: #22d3ee; color: #0b1220; font-weight: 600; cursor: pointer;
+  }
+  button.sec { background: transparent; color: #22d3ee; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  input[type=text] {
+    padding: .5rem; width: 60%; background: #1f2937; color: #e5e7eb;
+    border: 1px solid #4b5563; border-radius: 10px;
+  }
+  #status { margin-top: 10px; color: #9ca3af; }
+  small { color: #9ca3af; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
+<main>
 <p><a href="index.html">← Retour</a></p>
 <h1>Annexer des pièces à une procédure</h1>
 
 <section id="step1">
- <label>Dossier / procédure (obligatoire) :<br>
+ <label>Dossier / procédure (obligatoire) :<br><br>
  <input type="text" id="dossier" placeholder="ex : PV 2026/001234"></label>
  <button id="start">Créer</button>
 </section>
@@ -32,7 +59,7 @@
 <section id="step2" hidden>
  <p><strong>Dossier : <span id="dossierLabel"></span></strong>
  <button class="sec" id="rename">Modifier</button></p>
- <div id="drop">Glissez ici images et PDF, ou cliquez pour choisir<br>
+ <div id="drop"><strong>Glissez ici images et PDF</strong><br>ou cliquez pour choisir<br>
   <small>JPEG, PNG, WebP, GIF, BMP, AVIF, SVG, PDF… Traitement 100 % local.</small>
   <input type="file" id="file" multiple hidden accept="image/*,application/pdf">
  </div>
@@ -40,6 +67,7 @@
  <button id="gen" disabled>Générer le PDF</button>
  <div id="status"></div>
 </section>
+</main>
 
 <script src="pdf-lib.min.js"></script>
 <script>
@@ -78,13 +106,15 @@ function addFiles(fl){
   render();
 }
 
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
 function render(){
   const list = $("list"); list.innerHTML = "";
   items.forEach((it, i) => {
     const d = document.createElement("div"); d.className = "item";
     const thumb = it.pdf ? '<div class="pdfico">PDF</div>' : `<img src="${it.url}" alt="">`;
     d.innerHTML = `${thumb}
-      <div class="body"><strong>${i+1}. ${esc(it.file.name)}</strong>
+      <div class="body"><strong>Pièce n° ${i+1} — ${esc(it.file.name)}</strong>
        <textarea placeholder="Commentaire (facultatif)">${esc(it.comment)}</textarea></div>
       <div class="ctrl"><button class="sec" data-a="up">↑</button>
        <button class="sec" data-a="down">↓</button>
@@ -92,7 +122,7 @@ function render(){
     d.querySelector("textarea").oninput = e => it.comment = e.target.value;
     d.querySelectorAll("button").forEach(b => b.onclick = () => {
       const a = b.dataset.a;
-      if(a==="del") items.splice(i,1);
+      if(a==="del"){ if(it.url) URL.revokeObjectURL(it.url); items.splice(i,1); }
       if(a==="up" && i>0) [items[i-1],items[i]] = [items[i],items[i-1]];
       if(a==="down" && i<items.length-1) [items[i+1],items[i]] = [items[i],items[i+1]];
       render();
@@ -101,30 +131,37 @@ function render(){
   });
   $("gen").disabled = !items.length;
 }
-const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 async function imageToJpegBytes(file){
-  let bmp;
+  let bmp, url;
   try { bmp = await createImageBitmap(file); }
   catch { // SVG et formats non gérés par createImageBitmap
-    const url = URL.createObjectURL(file);
-    bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+    url = URL.createObjectURL(file);
+    bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("Image illisible : " + file.name)); im.src = url; });
   }
-  const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+  const w = bmp.width || bmp.naturalWidth || 1, h = bmp.height || bmp.naturalHeight || 1;
   const c = document.createElement("canvas"); c.width = w; c.height = h;
-  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0,0,w,h); ctx.drawImage(bmp,0,0);
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0,0,w,h); ctx.drawImage(bmp,0,0,w,h);
+  if(url) URL.revokeObjectURL(url);
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  if(!blob) throw new Error("Conversion impossible : " + file.name);
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-const A4 = [595.28, 841.89], M = 40, HEADER = 40, FOOTER_MIN = 30;
-const clean = s => s.replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF€œŒ’‘“”–—…]/g, "?").replace(/\r/g,"");
+const A4 = [595.28, 841.89], M = 40;
+const LINE = rgb(.75,.75,.75), TXT = rgb(.1,.1,.1), GREY = rgb(.35,.35,.35);
+const clean = s => s.replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF€œŒ’‘“”–—…]/g, "?").replace(/\r/g,"").replace(/\t/g," ");
 
 function wrap(text, font, size, maxW){
   const lines = [];
   for(const para of clean(text).split("\n")){
     let line = "";
-    for(const w of para.split(" ")){
+    for(let w of para.split(" ")){
+      while(font.widthOfTextAtSize(w, size) > maxW){ // mot trop long : coupe
+        let k = w.length; while(k > 1 && font.widthOfTextAtSize(w.slice(0,k), size) > maxW) k--;
+        if(line){ lines.push(line); line = ""; }
+        lines.push(w.slice(0,k)); w = w.slice(k);
+      }
       const t = line ? line + " " + w : w;
       if(font.widthOfTextAtSize(t, size) <= maxW) line = t;
       else { if(line) lines.push(line); line = w; }
@@ -133,13 +170,20 @@ function wrap(text, font, size, maxW){
   }
   return lines;
 }
+function fit(text, font, size, maxW){
+  let t = clean(text);
+  if(font.widthOfTextAtSize(t, size) <= maxW) return t;
+  while(t.length > 1 && font.widthOfTextAtSize(t + "…", size) > maxW) t = t.slice(0,-1);
+  return t + "…";
+}
 
 async function generate(){
   $("gen").disabled = true;
   try {
     const out = await PDFDocument.create();
     const font = await out.embedFont(StandardFonts.Helvetica);
-    const pieces = []; // {page, comment}
+    const bold = await out.embedFont(StandardFonts.HelveticaBold);
+    const pieces = [];
 
     for(let n = 0; n < items.length; n++){
       const it = items[n];
@@ -147,39 +191,55 @@ async function generate(){
       const buf = new Uint8Array(await it.file.arrayBuffer());
       if(it.pdf){
         const src = await PDFDocument.load(buf, { ignoreEncryption: true });
-        const embedded = await out.embedPdf(src, src.getPageIndices());
-        embedded.forEach((ep, k) => pieces.push({ ep, comment: k===0 ? it.comment : "" }));
+        const idx = src.getPageIndices();
+        const embedded = await out.embedPdf(src, idx);
+        embedded.forEach((ep, k) => pieces.push({ ep, num: n+1, name: it.file.name, sub: idx.length > 1 ? `p. ${k+1}/${idx.length}` : "", comment: k===0 ? it.comment : "" }));
       } else {
         const img = await out.embedJpg(await imageToJpegBytes(it.file));
-        pieces.push({ img, comment: it.comment });
+        pieces.push({ img, num: n+1, name: it.file.name, sub: "", comment: it.comment });
       }
       await new Promise(r => setTimeout(r));
     }
 
-    const total = pieces.length;
+    const total = pieces.length, W = A4[0], H = A4[1], areaW = W - 2*M;
+
     pieces.forEach((p, i) => {
       const page = out.addPage(A4);
-      let lines = [];
-      const size = 10, lh = 12.5;
-      if(p.comment.trim()) lines = wrap(p.comment.trim(), font, size, A4[0] - 2*M);
-      const maxLines = 12; if(lines.length > maxLines){ lines = lines.slice(0,maxLines); lines[maxLines-1] += "…"; }
-      const footer = lines.length ? lines.length*lh + 20 : FOOTER_MIN;
+      const line = y => page.drawLine({ start:{x:M,y}, end:{x:W-M,y}, thickness:.6, color:LINE });
 
-      const areaW = A4[0] - 2*M, areaH = A4[1] - M - HEADER - footer - 10;
-      const top = A4[1] - HEADER - 10;
-      const srcW = p.img ? p.img.width : p.ep.width, srcH = p.img ? p.img.height : p.ep.height;
-      const s = Math.min(areaW/srcW, areaH/srcH);
-      const w = srcW*s, h = srcH*s, x = (A4[0]-w)/2, y = top - h;
-      if(p.img) page.drawImage(p.img, { x, y, width: w, height: h });
-      else page.drawPage(p.ep, { x, y, width: w, height: h });
-
-      // En-tête : dossier + pagination, rien d'autre
-      page.drawText("Dossier n° : "+clean(dossier), { x: M, y: A4[1]-M+8, size: 11, font, color: rgb(0,0,0), maxWidth: A4[0]-2*M-80 });
+      // En-tête : dossier + pagination
       const pg = `page ${i+1} / ${total}`;
-      page.drawText(pg, { x: A4[0]-M-font.widthOfTextAtSize(pg, 11), y: A4[1]-M+8, size: 11, font });
+      const pgW = font.widthOfTextAtSize(pg, 10);
+      page.drawText(fit("Dossier n° : " + dossier, font, 10, areaW - pgW - 12), { x: M, y: H-M-10, size: 10, font, color: GREY });
+      page.drawText(pg, { x: W-M-pgW, y: H-M-10, size: 10, font, color: GREY });
+      let y = H-M-18; line(y);
 
-      // Commentaire éventuel en bas de page
-      lines.forEach((l, k) => page.drawText("Commentaire : "l, { x: M, y: M + (lines.length-1-k)*lh, size, font, color: rgb(.1,.1,.1) }));
+      // Numéro de la pièce
+      y -= 20;
+      const label = `Pièce n° ${p.num}` + (p.sub ? ` (${p.sub})` : "") + " — " + p.name;
+      page.drawText(fit(label, bold, 12, areaW), { x: M, y, size: 12, font: bold, color: TXT });
+
+      // Commentaire juste après le numéro
+      let lines = p.comment.trim() ? wrap(p.comment.trim(), font, 10, areaW) : [];
+      const maxLines = 12;
+      if(lines.length > maxLines){ lines = lines.slice(0,maxLines); lines[maxLines-1] += "…"; }
+      if(lines.length){
+        y -= 6;
+        page.drawText("Commentaire :", { x: M, y: y-12, size: 10, font: bold, color: TXT });
+        y -= 12;
+        lines.forEach(l => { y -= 13; page.drawText(l, { x: M, y, size: 10, font, color: TXT }); });
+      }
+
+      // Séparateur entre commentaire et pièce
+      y -= 10; line(y);
+
+      // Pièce
+      const top = y - 12, areaH = top - M;
+      const srcW = p.img ? p.img.width : p.ep.width, srcH = p.img ? p.img.height : p.ep.height;
+      const s = Math.min(areaW/srcW, areaH/srcH, 1.5);
+      const w = srcW*s, h = srcH*s, x = (W-w)/2, yy = top - h;
+      if(p.img) page.drawImage(p.img, { x, y: yy, width: w, height: h });
+      else page.drawPage(p.ep, { x, y: yy, width: w, height: h });
     });
 
     const bytes = await out.save();
